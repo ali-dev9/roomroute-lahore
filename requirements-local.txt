@@ -1,0 +1,2 @@
+# Local-development image normalization only; not shipped in the Worker.
+Pillow==12.1.1

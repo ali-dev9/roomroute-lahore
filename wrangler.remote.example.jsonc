@@ -1,0 +1,11 @@
+{
+  // INACTIVE EXAMPLE ONLY. Do not select this config until explicitly connecting later.
+  // It references the EXISTING remote DB. It must never create/reseed that DB.
+  "name":"roomroute-lahore",
+  "main":"worker/index.ts",
+  "compatibility_date":"2026-04-26",
+  "define":{"__LOCAL_DEV__":"false"},
+  "assets":{"directory":"./dist","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":true},
+  "d1_databases":[{"binding":"DB","database_name":"roomroute-lahore","database_id":"20edae02-3570-44cb-9258-97d2778e107c","migrations_dir":"migrations"}],
+  "vars":{"APP_ENV":"production","APP_ORIGIN":"https://REPLACE_WITH_YOUR_HOST","PUBLIC_DEMO_DATA":"true","SUBMISSIONS_ENABLED":"false","UPLOAD_PROVIDER":"cloudinary","ADMIN_ISSUER":"https://REPLACE_TEAM.cloudflareaccess.com","ADMIN_AUDIENCE":"REPLACE_ACCESS_AUDIENCE","ADMIN_ALLOWLIST":"REPLACE_ALLOWED_ACCESS_SUBJECTS","TURNSTILE_SITE_KEY":"REPLACE_PUBLIC_SITE_KEY","TURNSTILE_HOSTNAME":"REPLACE_WITH_YOUR_HOST"}
+}

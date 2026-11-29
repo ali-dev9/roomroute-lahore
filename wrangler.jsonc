@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "roomroute-lahore", "main": "worker/index.ts", "compatibility_date": "2026-04-26",
+  "define": {"__LOCAL_DEV__":"false"},
+  "assets": {"directory":"./dist", "binding":"ASSETS", "not_found_handling":"single-page-application", "run_worker_first":true},
+  "vars": {"APP_ENV":"production","PUBLIC_DEMO_DATA":"false","SUBMISSIONS_ENABLED":"false","UPLOAD_PROVIDER":"disabled","APP_ORIGIN":"","ADMIN_ISSUER":"","ADMIN_AUDIENCE":"","ADMIN_ALLOWLIST":"","TURNSTILE_SITE_KEY":"","TURNSTILE_HOSTNAME":""},
+  "env": {
+    "local": {
+      "name":"roomroute-lahore-local",
+      "define":{"__LOCAL_DEV__":"false"},
+      "vars":{"APP_ENV":"local","PUBLIC_DEMO_DATA":"true","SUBMISSIONS_ENABLED":"true","UPLOAD_PROVIDER":"local","APP_ORIGIN":"http://127.0.0.1:5173","LOCAL_TEST_IDENTITY":"roomroute-local-reviewer","TURNSTILE_SITE_KEY":"","ADMIN_ISSUER":"","ADMIN_AUDIENCE":"","ADMIN_ALLOWLIST":"","TURNSTILE_HOSTNAME":""},
+      "d1_databases":[{"binding":"DB","database_name":"roomroute-lahore-local","database_id":"00000000-0000-0000-0000-000000000001","migrations_dir":"migrations"}],
+      "r2_buckets":[{"binding":"LOCAL_UPLOADS","bucket_name":"roomroute-local-private"}]
+    }
+  }
+}

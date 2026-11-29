@@ -1,0 +1,9 @@
+# Copy to .dev.vars.local only when configuring providers. All values server-side.
+ORS_API_KEY=
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+TURNSTILE_SECRET_KEY=
+RATE_LIMIT_SALT=
+# Production: set exact HTTPS origin and Access issuer/audience/allowed subjects in vars.
+# Never put secrets in VITE_ variables. Local mode is only for loopback Wrangler.

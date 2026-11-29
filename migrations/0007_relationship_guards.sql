@@ -1,0 +1,11 @@
+CREATE TRIGGER evidence_field_target BEFORE INSERT ON field_evidence WHEN NOT (
+ (NEW.entity_table='properties' AND NEW.field_name IN ('property_type','description','landmark','accepts_students','accepts_professionals','min_stay_months','submission_fields')) OR
+ (NEW.entity_table='room_options' AND NEW.field_name IN ('room_type','description','min_stay_months','refund_policy','entry_hours','visitor_policy','notice_period_days','submission_fields')) OR
+ (NEW.entity_table='charges' AND NEW.field_name IN ('payer','estimate_monthly_pkr','applies_when','billing_scope','submission_fields')) OR
+ (NEW.entity_table='room_amenities' AND NEW.field_name IN ('access_type','submission_fields')) OR
+ (NEW.entity_table='property_contacts' AND NEW.field_name IN ('contact','submission_fields')) OR
+ (NEW.entity_table='property_photos' AND NEW.field_name IN ('photos','submission_fields'))
+) BEGIN SELECT RAISE(ABORT,'Evidence field is not allowed for target'); END;
+CREATE TRIGGER room_eligibility_insert BEFORE INSERT ON room_options WHEN EXISTS(SELECT 1 FROM properties p WHERE p.id=NEW.property_id AND ((p.gender_policy IN ('men','women') AND NEW.gender_policy NOT IN (p.gender_policy,'unknown')) OR (NEW.min_stay_months IS NOT NULL AND p.min_stay_months IS NOT NULL AND NEW.min_stay_months<p.min_stay_months))) BEGIN SELECT RAISE(ABORT,'Room eligibility or minimum stay conflicts with property'); END;
+CREATE TRIGGER room_eligibility_update BEFORE UPDATE OF property_id,gender_policy,min_stay_months ON room_options WHEN EXISTS(SELECT 1 FROM properties p WHERE p.id=NEW.property_id AND ((p.gender_policy IN ('men','women') AND NEW.gender_policy NOT IN (p.gender_policy,'unknown')) OR (NEW.min_stay_months IS NOT NULL AND p.min_stay_months IS NOT NULL AND NEW.min_stay_months<p.min_stay_months))) BEGIN SELECT RAISE(ABORT,'Room eligibility or minimum stay conflicts with property'); END;
+CREATE TRIGGER property_eligibility_update BEFORE UPDATE OF gender_policy,min_stay_months ON properties WHEN EXISTS(SELECT 1 FROM room_options r WHERE r.property_id=NEW.id AND ((NEW.gender_policy IN ('men','women') AND r.gender_policy NOT IN (NEW.gender_policy,'unknown')) OR (r.min_stay_months IS NOT NULL AND NEW.min_stay_months IS NOT NULL AND r.min_stay_months<NEW.min_stay_months))) BEGIN SELECT RAISE(ABORT,'Property change conflicts with room eligibility'); END;
