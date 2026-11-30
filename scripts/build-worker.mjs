@@ -7,4 +7,6 @@ await build({entryPoints:['worker/security.ts'],bundle:true,format:'esm',platfor
 await build({entryPoints:['worker/routes.ts'],bundle:true,format:'esm',platform:'browser',target:'es2022',define:{__LOCAL_DEV__:'false'},outfile:'.local/compiled/routes-test.mjs'});
 await build({entryPoints:['worker/images.ts'],bundle:true,format:'esm',platform:'browser',target:'es2022',define:{__LOCAL_DEV__:'false'},outfile:'.local/compiled/images-test.mjs'});
 await build({entryPoints:['src/Results.tsx'],bundle:true,format:'esm',platform:'node',target:'es2022',packages:'external',jsx:'automatic',outfile:'.local/compiled/ui-escape-test.mjs'});
+await build({entryPoints:['src/Photos.tsx'],bundle:true,format:'esm',platform:'node',target:'es2022',packages:'external',jsx:'automatic',outfile:'.local/compiled/photos-ui-test.mjs'});
+await build({entryPoints:['src/SelectedRooms.tsx'],bundle:true,format:'esm',platform:'node',target:'es2022',packages:'external',jsx:'automatic',outfile:'.local/compiled/selection-ui-test.mjs'});
 console.log('Compiled local and production Worker modules; no deployment performed.');

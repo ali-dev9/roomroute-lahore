@@ -20,7 +20,7 @@ export async function publicReadQuota(request:Request,env:Env){
  const {success}=await env.PUBLIC_RATE_LIMITER.limit({key:'roomroute-readonly:'+await sha256(ip)});
  if(!success)throw new HttpError(429,'Public preview request limit reached. Please try again shortly.');
 }
-export async function boundedBody(request:Request,limit=102400){
+export async function boundedBody(request:Pick<Request,'headers'|'body'>,limit=102400){
  const claimed=Number(request.headers.get('Content-Length')||0);if(claimed>limit)throw new HttpError(413,'Request is too large');
  const reader=request.body?.getReader();if(!reader)throw new HttpError(400,'Request body is required');
  const chunks:Uint8Array[]=[];let total=0;

@@ -18,6 +18,12 @@ with tempfile.TemporaryDirectory(prefix='roomroute-migrations-') as temp:
         after={r[:2] if table=='amenities' else r[0]:r for r in db.execute('SELECT * FROM '+table)}
         assert set(old)==set(after),f'{table}: IDs changed'
         for key,row in old.items():
+            row=list(row)
+            if table=='properties' and key.startswith('demo-d'):
+                names=['Cedar Lane Residence','Canal Grove House','Juniper Court','Maple Courtyard','Willow Study House','Rosewood Residence','Magnolia House','Olive Garden Rooms'];row[1]=names[int(key[-2:])-1]
+            if table=='room_options' and key.startswith('room-d'):
+                names=['Courtyard Shared Room (3 beds)','Canal View Shared Room (2 beds)','Garden Private Room','Upper Floor Private Room','Study Wing Shared Room (3 beds)','Rosewood Shared Room (2 beds)','Magnolia Private Room','Olive Private Room'];row[2]=names[int(key[-2:])-1]
+            row=tuple(row)
             if table=='room_options' and key=='room-d06':
                 expected=list(row); expected[10]=None; expected[11]='Demo partial refund: 50% within 30 days after move-out, less documented damage costs.'
                 assert after[key][:old_columns[table]]==tuple(expected)
@@ -43,7 +49,12 @@ with tempfile.TemporaryDirectory(prefix='roomroute-migrations-') as temp:
     rejected("INSERT INTO field_evidence VALUES('bad','properties','lead-01','billing_scope','owner_reported',NULL,NULL,NULL)")
     rejected("UPDATE room_options SET gender_policy='women' WHERE id='room-d01'")
     rejected("UPDATE properties SET min_stay_months=3 WHERE id='demo-d01'")
-    print(json.dumps({'migration_files':[p.name for p in paths],'preserved_properties':len(baseline['properties']),'preserved_room_ids':len(baseline['room_options']),'foreign_keys':'passed','integrity':'ok','refund_backfill':'passed','constraint_checks':8,'result':'passed'},indent=2))
+    rejected("INSERT INTO property_photos(id,property_id,image_url,alt_text,status,rights_confirmed,image_origin) VALUES('bad','demo-d01','/bad','bad','approved',1,'unknown')")
+    rejected("INSERT INTO property_photos(id,property_id,image_url,alt_text,image_origin) VALUES('bad','demo-d01','/bad','bad','unlabelled_ai')")
+    assert db.execute("SELECT COUNT(*) FROM properties WHERE listing_status='demo' AND name LIKE '%Demo%'").fetchone()==(0,)
+    assert db.execute("SELECT COUNT(*) FROM properties").fetchone()==(48,)
+    assert db.execute("SELECT COUNT(*) FROM property_photos WHERE provider_asset_id LIKE 'cloudinary-public:%' AND image_origin='gemini_ai' AND status='approved'").fetchone()==(11,)
+    print(json.dumps({'migration_files':[p.name for p in paths],'preserved_properties':len(baseline['properties']),'preserved_room_ids':len(baseline['room_options']),'foreign_keys':'passed','integrity':'ok','refund_backfill':'passed','constraint_checks':10,'result':'passed'},indent=2))
     db.close()
 after={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in files if p.is_file()}
 assert before==after,'Original database files changed'

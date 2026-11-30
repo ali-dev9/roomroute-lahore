@@ -1,8 +1,10 @@
 // Deploy only the gated read-only build. No account login, provider activation or Git writes.
-import {spawnSync} from 'node:child_process';import {resolve,join} from 'node:path';import {readFileSync,writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';import {resolve,join} from 'node:path';import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
 if(!process.argv.includes('--deploy'))throw Error('Explicit --deploy argument required');
 const directory=readFileSync('.local/remote-backup-location.txt','utf8').trim();
-const report=JSON.parse(readFileSync(join(directory,'after-remote-verification.json'),'utf8'));if(report.result!=='passed'||report.migrations.length!==8)throw Error('Post-migration remote verification must pass first');
+const report=JSON.parse(readFileSync(join(directory,'after-remote-verification.json'),'utf8'));if(report.result!=='passed'||!Array.isArray(report.migrations))throw Error('Post-migration remote verification must pass first');
+const requiredMigrations=readdirSync('migrations').filter(name=>name.endsWith('.sql')).sort();
+if(requiredMigrations.some(name=>!report.migrations.includes(name)))throw Error('New migration requires user review, remote rehearsal/application and a fresh verification report before deployment.');
 const manifest=JSON.parse(readFileSync(join(directory,'manifest.json'),'utf8'));
 if(spawnSync('git',['branch','--show-current'],{encoding:'utf8'}).stdout.trim()!==manifest.branch)throw Error('Feature branch changed');
 const path='wrangler.remote.jsonc',config=JSON.parse(readFileSync(path,'utf8'));

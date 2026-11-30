@@ -6,8 +6,8 @@ import {admin,ipQuota,isLocal,protectOrigin,publicReadQuota,readJson,securityHea
 import {publicRoom,publicRooms,search,visibleData} from './data';
 import {createSession,deleteUpload,submit,upload} from './submissions';
 import {adminDetail,adminQueue,review,visibility} from './review';
-import {roadRoute} from './routes';
-import {imageAdapter} from './images';
+import {roadRoute,routingConfigured} from './routes';
+import {imageAdapter,approvedImage} from './images';
 const idSchema=z.string().min(1).max(120).regex(/^[a-zA-Z0-9_-]+$/);
 const selectedSchema=z.record(idSchema,optionalSchema).refine(o=>Object.keys(o).length<=30,'Too many selections');
 async function api(request:Request,env:Env){
@@ -20,7 +20,7 @@ async function api(request:Request,env:Env){
  if(!['GET','POST','DELETE'].includes(method))throw new HttpError(405,'Method not allowed');
  if(method!=='GET')protectOrigin(request,env);
  if(readOnly)await publicReadQuota(request,env);
- if(path==='/api/config'&&method==='GET')return json({mode:isLocal(request,env)?'local':'production',readOnly,demoData:env.PUBLIC_DEMO_DATA==='true',submissionsEnabled:!readOnly&&env.SUBMISSIONS_ENABLED==='true',uploadProvider:readOnly?'disabled':isLocal(request,env)&&env.UPLOAD_PROVIDER==='local'?'local_private_storage':env.UPLOAD_PROVIDER,routeProvider:readOnly?'disabled':env.ORS_API_KEY?'openrouteservice':'unconfigured',turnstileSiteKey:readOnly?null:env.TURNSTILE_SITE_KEY||null,localAdminAvailable:!readOnly&&isLocal(request,env)&&env.LOCAL_TEST_IDENTITY==='roomroute-local-reviewer'});
+ if(path==='/api/config'&&method==='GET')return json({mode:isLocal(request,env)?'local':'production',readOnly,demoData:env.PUBLIC_DEMO_DATA==='true',submissionsEnabled:!readOnly&&env.SUBMISSIONS_ENABLED==='true',uploadProvider:readOnly?'disabled':isLocal(request,env)&&env.UPLOAD_PROVIDER==='local'?'local_private_storage':env.UPLOAD_PROVIDER,routeProvider:routingConfigured(env)?'openrouteservice':env.ROUTING_ENABLED==='false'?'disabled':'unconfigured',turnstileSiteKey:readOnly?null:env.TURNSTILE_SITE_KEY||null,localAdminAvailable:!readOnly&&isLocal(request,env)&&env.LOCAL_TEST_IDENTITY==='roomroute-local-reviewer'});
  if(path==='/api/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();return json({ok:true,database:'D1',local:isLocal(request,env)});}
  if(path==='/api/destinations'&&method==='GET'){const q=z.string().max(120).parse(u.searchParams.get('q')||'');const rows=await env.DB.prepare('SELECT id,name,area,latitude,longitude,pin_status FROM destinations WHERE name LIKE ? ESCAPE \'\\\' OR area LIKE ? ESCAPE \'\\\' ORDER BY name LIMIT 20').bind('%'+q.replace(/[\\%_]/g,'\\$&')+'%','%'+q.replace(/[\\%_]/g,'\\$&')+'%').all();return json({destinations:rows.results});}
  if(path==='/api/search'&&method==='POST'){
@@ -39,7 +39,7 @@ async function api(request:Request,env:Env){
  }
  if(path==='/api/routes'&&method==='POST'){
   const input=z.strictObject({gender:genderSchema,roomIds:z.array(idSchema).min(1).max(3).refine(a=>new Set(a).size===a.length),destination:destinationSchema}).parse(await readJson(request));if(!readOnly)await ipQuota(request,env,'routes',20,60);
-  const rooms=await publicRooms(env,input.gender,input.roomIds);return json({routes:readOnly?rooms.map(room=>({roomId:room.id,status:'unavailable',reason:'Live routing is disabled on this read-only public preview. No road distance or fare is invented.'})):await Promise.all(rooms.map(r=>roadRoute(env,r,input.destination)))});
+  const rooms=await publicRooms(env,input.gender,input.roomIds);return json({routes:await Promise.all(rooms.map(r=>roadRoute(env,r,input.destination)))});
  }
  if(path==='/api/submission-sessions'&&method==='POST')return createSession(request,env);
  if(path==='/api/uploads'&&method==='POST')return upload(request,env);
@@ -49,7 +49,7 @@ async function api(request:Request,env:Env){
   const s=await session(request,env);const photo=await env.DB.prepare("SELECT provider_asset_id FROM staged_photos WHERE id=? AND session_id=? AND status='staged'").bind(z.uuid().parse(path.slice('/api/staged-photos/'.length)),s.id).first<{provider_asset_id:string}>();if(!photo)throw new HttpError(404,'Photo not found');return imageAdapter(request,env).get(photo.provider_asset_id);
  }
  if(path.startsWith('/api/photos/')&&method==='GET'){
-  const gender=genderSchema.parse(u.searchParams.get('gender'));const states=env.PUBLIC_DEMO_DATA==='true'?['approved','candidate','demo']:['approved'];const photo=await env.DB.prepare(`SELECT ph.provider_asset_id FROM property_photos ph JOIN properties p ON ph.property_id=p.id WHERE ph.id=? AND ph.status='approved' AND ph.rights_confirmed=1 AND p.is_hidden=0 AND p.gender_policy IN (?,'mixed_separate') AND (ph.room_id IS NULL OR ph.room_id IN (SELECT id FROM room_options WHERE gender_policy=?)) AND p.listing_status IN (${states.map(()=>'?').join(',')})`).bind(z.uuid().parse(path.slice('/api/photos/'.length)),gender,gender,...states).first<{provider_asset_id:string}>();if(!photo)throw new HttpError(404,'Photo not found');return imageAdapter(request,env).get(photo.provider_asset_id);
+  const gender=genderSchema.parse(u.searchParams.get('gender'));const states=env.PUBLIC_DEMO_DATA==='true'?['approved','candidate','demo']:['approved'];const photo=await env.DB.prepare(`SELECT ph.provider_asset_id,p.listing_status property_status,ph.image_origin FROM property_photos ph JOIN properties p ON ph.property_id=p.id WHERE ph.id=? AND ph.status='approved' AND ph.rights_confirmed=1 AND ph.image_origin IN ('owner_supplied','gemini_ai') AND p.is_hidden=0 AND p.gender_policy IN (?,'mixed_separate') AND (ph.room_id IS NULL OR ph.room_id IN (SELECT id FROM room_options WHERE gender_policy=?)) AND p.listing_status IN (${states.map(()=>'?').join(',')})`).bind(z.uuid().parse(path.slice('/api/photos/'.length)),gender,gender,...states).first<{provider_asset_id:string;property_status:string;image_origin:string}>();if(!photo)throw new HttpError(404,'Photo not found');return approvedImage(request,env,photo.provider_asset_id,photo.property_status==='demo'&&photo.image_origin==='gemini_ai');
  }
  if(path.startsWith('/api/admin/')){
   const actor=await admin(request,env);

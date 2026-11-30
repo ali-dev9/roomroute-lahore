@@ -12,6 +12,7 @@
   "vars": {
     "APP_ENV": "production", "APP_ORIGIN": "https://roomroute-lahore.roomroute-lahore.workers.dev", "PUBLIC_READ_ONLY": "true",
     "PUBLIC_DEMO_DATA": "true", "SUBMISSIONS_ENABLED": "false", "UPLOAD_PROVIDER": "disabled",
+    "ROUTING_ENABLED": "true", "ORS_DAILY_LIMIT": "400", "ORS_MINUTE_LIMIT": "15", "PUBLIC_ONBOARDING_VERIFIED": "false",
     "ADMIN_ISSUER": "", "ADMIN_AUDIENCE": "", "ADMIN_ALLOWLIST": "",
     "TURNSTILE_SITE_KEY": "", "TURNSTILE_HOSTNAME": ""
   }

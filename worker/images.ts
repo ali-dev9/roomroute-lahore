@@ -8,6 +8,22 @@ async function signed(params:Record<string,string>,env:Env){
  return {...params,api_key:env.CLOUDINARY_API_KEY,signature};
 }
 export interface ImageAdapter {assetFor(key:string):string;put(bytes:Uint8Array,key:string):Promise<{asset:string;mime:string;width:number;height:number;size:number}>;get(asset:string):Promise<Response>;remove(asset:string):Promise<void>}
+// Reading reviewed assets never enables uploads. Public illustrations are allowed
+// only after the caller has checked an approved photo on a fictional example.
+export async function approvedImage(request:Request,env:Env,asset:string,allowPublicIllustration=false){
+ if(asset.startsWith('cloudinary-public:')){
+  if(!allowPublicIllustration)throw new HttpError(404,'Photo not found');
+  if(!env.CLOUDINARY_CLOUD_NAME||!/^[a-z0-9_-]+$/i.test(env.CLOUDINARY_CLOUD_NAME))throw new HttpError(503,'Image delivery is not configured');
+  const id=asset.slice('cloudinary-public:'.length);if(!/^[a-zA-Z0-9_/-]+$/.test(id)||id.includes('..'))throw new HttpError(404,'Photo not found');
+  const path=id.split('/').map(encodeURIComponent).join('/');
+  const response=await fetch(`https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/image/upload/f_jpg,fl_strip_profile/${path}.jpg`,{redirect:'manual',signal:AbortSignal.timeout(15000)});
+  if(!response.ok||!response.headers.get('Content-Type')?.startsWith('image/jpeg'))throw new HttpError(502,'Illustrative image delivery failed');
+  return new Response(response.body,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store'}});
+ }
+ const provider=asset.startsWith('cloudinary:')?'cloudinary':asset.startsWith('local:')?'local':null;
+ if(!provider)throw new HttpError(404,'Photo not found');
+ return imageAdapter(request,{...env,UPLOAD_PROVIDER:provider}).get(asset);
+}
 export function imageAdapter(request:Request,env:Env):ImageAdapter {
  if(env.UPLOAD_PROVIDER==='local'&&isLocal(request,env)&&env.LOCAL_UPLOADS&&env.LOCAL_IMAGE_TOKEN){
   const bucket=env.LOCAL_UPLOADS;
@@ -34,7 +50,7 @@ export function imageAdapter(request:Request,env:Env):ImageAdapter {
    const form=new FormData();for(const [k,v] of Object.entries(params))form.set(k,v);form.set('file',new Blob([bytes as BlobPart]),'upload');
    const r=await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`,{method:'POST',body:form,signal:AbortSignal.timeout(30000)});
    const d=await r.json() as {public_id:string;secure_url:string;format:string;resource_type:string;type:string;width:number;height:number;bytes:number};
-   if(!r.ok||d.type!=='authenticated'||d.resource_type!=='image'||d.public_id!==publicId||d.format!=='jpg'||d.width*d.height>20000000||d.bytes>5242880)throw new HttpError(502,'Image provider could not confirm private normalized storage');
+   if(!r.ok||d.type!=='authenticated'||d.resource_type!=='image'||d.public_id!==publicId||d.format!=='jpg'||!Number.isInteger(d.width)||!Number.isInteger(d.height)||!Number.isInteger(d.bytes)||d.width<=0||d.height<=0||d.bytes<=0||d.width>12000||d.height>12000||d.width*d.height>20000000||d.bytes>5242880)throw new HttpError(502,'Image provider could not confirm private normalized storage');
    return {asset:'cloudinary:'+publicId,mime:'image/jpeg',width:d.width,height:d.height,size:d.bytes};
   },
   async get(asset){

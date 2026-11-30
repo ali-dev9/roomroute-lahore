@@ -18,6 +18,7 @@
     "test:images": "python tests/image_processor_test.py",
     "test:dev-policy": "node scripts/test-dev-policy.mjs",
     "test:ui": "node scripts/capture-ui.mjs",
+    "test:hackathon-ui": "node scripts/capture-hackathon.mjs",
     "test:migrations": "python scripts/test_migrations.py"
   },
   "dependencies": { "react": "19.3.0", "react-dom": "19.3.0", "lucide-react": "1.60.0", "zod": "4.6.7", "jose": "6.2.13" },

@@ -2,6 +2,11 @@ import {spawn} from 'node:child_process';
 import {resolve} from 'node:path';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {randomBytes} from 'node:crypto';
+import {createServer} from 'node:net';
+// Detect an existing dev session before rotating its private image-helper token.
+for(const port of [8787,8790,...(process.argv.includes('--api-only')?[]:[5173])]){
+ await new Promise((resolve,reject)=>{const probe=createServer();probe.once('error',()=>reject(Error(`Port ${port} is already in use. Existing development services were left unchanged.`)));probe.listen(port,'127.0.0.1',()=>probe.close(resolve));});
+}
 // This file is never bundled into a Worker. Only this launcher enables the test identity.
 const children=[];
 const token=randomBytes(32).toString('hex');

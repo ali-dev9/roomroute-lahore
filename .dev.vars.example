@@ -1,9 +1,15 @@
 # Copy to .dev.vars.local only when configuring providers. All values server-side.
 ORS_API_KEY=
+# Server-only routing configuration. Routing never enables submissions or admin actions.
+ROUTING_ENABLED=true
+ORS_DAILY_LIMIT=400
+ORS_MINUTE_LIMIT=15
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 TURNSTILE_SECRET_KEY=
 RATE_LIMIT_SALT=
+# Leave false until live upload privacy, Access, validation and Turnstile are tested.
+PUBLIC_ONBOARDING_VERIFIED=false
 # Production: set exact HTTPS origin and Access issuer/audience/allowed subjects in vars.
 # Never put secrets in VITE_ variables. Local mode is only for loopback Wrangler.

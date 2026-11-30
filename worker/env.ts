@@ -6,6 +6,8 @@ export interface Env {
  ADMIN_ISSUER?:string; ADMIN_AUDIENCE?:string; ADMIN_ALLOWLIST?:string; RATE_LIMIT_SALT?:string;
  TILE_ORIGIN?:string;
  PUBLIC_READ_ONLY?:string;
+ ROUTING_ENABLED?:string; ORS_DAILY_LIMIT?:string; ORS_MINUTE_LIMIT?:string;
+ PUBLIC_ONBOARDING_VERIFIED?:string;
  PUBLIC_RATE_LIMITER?:{limit(options:{key:string}):Promise<{success:boolean}>};
 }
 declare global {const __LOCAL_DEV__:boolean;}

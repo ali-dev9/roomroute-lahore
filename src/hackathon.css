@@ -1,0 +1,21 @@
+/* Reviewable additions; retain the original palette and component typography. */
+.selection-panel{margin:0 24px 18px;padding:16px 18px;background:#fff;border:1px solid #d9dee5;border-radius:12px;position:sticky;top:0;z-index:1001;box-shadow:0 3px 12px #10284d08}
+.selection-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+.selection-heading strong{font-size:16px;color:#10284d}.selection-heading strong span{font-weight:500;color:#687183}
+.selection-heading p{font-size:12px;color:#687183;margin:3px 0 0}.selection-heading .primary{font-size:13px;min-height:44px;padding:8px 15px}
+.selection-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.selection-slot{display:flex;align-items:flex-start;gap:10px;padding:12px;min-width:0;min-height:90px;border:1px dashed #ccd2db;border-radius:8px;background:#fafafa}
+.selection-slot.filled{border:1px solid var(--slot-color);border-left:4px solid var(--slot-color);background:#fff}
+.selection-letter{display:grid;place-items:center;flex-shrink:0;width:29px;height:29px;border-radius:7px;font-size:13px;font-weight:800}
+.selection-open{display:flex;flex:1;flex-direction:column;text-align:left;min-width:0;padding:0;border:0;background:none;gap:3px;color:#13243e;overflow-wrap:anywhere}
+.selection-open strong{font-size:13px;line-height:1.3}.selection-open span,.selection-open small,.selection-empty{font-size:11px;line-height:1.4;color:#687183}.selection-open small{color:#235990}
+.selection-remove{flex-shrink:0;width:32px;min-height:44px;padding:0}.selection-empty{align-self:center}
+.comparison-head .comparison-area{display:block;margin-top:5px;color:#596578;font-size:13px;font-weight:500}
+.comparison-head span>b{font-size:17px;line-height:1.35}
+.listing-photo{margin:12px 0 0;overflow:hidden;border-radius:8px;border:1px solid #e1e4e9}.listing-photo img{display:block;width:100%;height:170px;object-fit:cover}
+.listing-photo figcaption,.gallery-feature figcaption{padding:9px 12px;background:#f5f5f2;font-size:11px;line-height:1.5;color:#535d6c}
+.property-gallery.detail-gallery{display:block;height:auto;min-height:0;margin:20px 0}.gallery-feature{margin:0;border:1px solid #e0e3e8;border-radius:12px;overflow:hidden}.gallery-feature .gallery-main{height:360px;position:relative}.gallery-feature .gallery-main>img{width:100%;height:100%;object-fit:cover}
+.gallery-all-thumbnails{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}.gallery-all-thumbnails button{padding:4px;border:2px solid transparent;border-radius:9px;background:#fff;min-width:0;text-align:left}.gallery-all-thumbnails button.active{border-color:#10284d}.gallery-all-thumbnails img{width:100%;height:90px;object-fit:cover;border-radius:5px}.gallery-all-thumbnails span{display:block;font-size:11px;margin:4px 1px;color:#566173}
+.site-footer>span>small{display:block;max-width:650px;margin-top:6px;font-size:11px;line-height:1.5;color:#657184}
+.photo-origin-fields{display:grid;gap:10px;margin:16px 0}.photo-origin-fields label{display:grid;gap:5px;font-size:12px}.photo-origin-fields select{font-size:12px}.photo-origin-fields small,.admin-image-caption{font-size:12px;line-height:1.5;padding:8px;background:#f4f2ec;color:#575d67}.admin-image-caption{margin:8px}
+@media(max-width:760px){.selection-panel{position:static;margin:0 12px 14px;padding:12px}.selection-heading{gap:10px}.selection-heading strong{font-size:14px}.selection-heading p{display:none}.selection-heading .primary{font-size:11px;padding:7px 10px;max-width:51%}.selection-slots{grid-template-columns:1fr;gap:7px}.selection-slot{min-height:49px;padding:8px;gap:8px}.selection-slot:not(.filled){min-height:42px}.selection-slot:not(.filled) .selection-letter{width:24px;height:24px}.selection-remove{margin-left:auto}.selection-open strong{font-size:12px}.selection-open span,.selection-open small{font-size:10px}.gallery-feature .gallery-main{height:250px}.gallery-all-thumbnails{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-all-thumbnails img{height:85px}.site-footer>span>small{max-width:100%}.comparison-head span>b{font-size:14px}}

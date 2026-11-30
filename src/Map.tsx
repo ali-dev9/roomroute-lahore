@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {MapPin,LocateFixed,Info} from 'lucide-react';
 import {type Destination,type Property,type Room,type RouteResult,listingLabel,pinLabel} from '../shared/model';
+import {routeLayers,ROUTE_COLORS,ROUTE_LETTERS} from '../shared/route-display';
 declare global {interface Window {L:any}}
-export const COLORS=['#E7A008','#078C89','#8451B8'];
-export const LETTERS=['A','B','C'];
+export const COLORS=ROUTE_COLORS;
+export const LETTERS=ROUTE_LETTERS;
 const initial:[number,number]=[31.492,74.307];
 type Props={destination?:Destination|null;rooms?:Room[];leads?:Property[];slots?:(string|null)[];routes?:RouteResult[];onChoose?:(latitude:number,longitude:number)=>void;onRoom?:(id:string)=>void;point?:{latitude:number;longitude:number}|null;className?:string;interactive?:boolean};
 export default function MapView({destination,rooms=[],leads=[],slots=[],routes=[],onChoose,onRoom,point,className='',interactive=true}:Props){
@@ -13,14 +14,14 @@ export default function MapView({destination,rooms=[],leads=[],slots=[],routes=[
   let timer:number,tries=0;let disposed=false;
   const start=()=>{
    if(disposed)return;if(!window.L){if(++tries>100){setError('Map library unavailable. Leaflet requires a connection to its configured CDN.');return;}timer=window.setTimeout(start,100);return;}
-   const L=window.L;const m=L.map(div.current,{scrollWheelZoom:interactive,dragging:interactive,keyboard:true,zoomControl:interactive}).setView(point?[point.latitude,point.longitude]:initial,12);map.current=m;
+   const L=window.L;const m=L.map(div.current,{scrollWheelZoom:interactive,dragging:interactive,keyboard:true,zoomControl:interactive,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false}).setView(point?[point.latitude,point.longitude]:initial,12);map.current=m;
    const tile=L.tileLayer(import.meta.env.VITE_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:import.meta.env.VITE_TILE_ATTRIBUTION||'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>',maxZoom:19});
-   tile.on('tileerror',()=>setTilesFailed(true));tile.on('tileload',()=>setTilesFailed(false));tile.addTo(m);
+   let tileHadError=false;tile.on('loading',()=>{tileHadError=false;});tile.on('tileerror',()=>{tileHadError=true;if(!disposed)setTilesFailed(true);});tile.on('load',()=>{if(!disposed)setTilesFailed(tileHadError);});tile.addTo(m);
    layers.current=L.layerGroup().addTo(m);m.on('click',(e:{latlng:{lat:number;lng:number}})=>choose.current?.(e.latlng.lat,e.latlng.lng));
-   const observer=new ResizeObserver(()=>{m.invalidateSize();if(div.current?.clientWidth&&div.current.clientHeight&&lastBounds.current.length)m.fitBounds(lastBounds.current,{padding:[35,35],maxZoom:fitMax.current});});observer.observe(div.current!);m._roomrouteObserver=observer;
+   const observer=new ResizeObserver(()=>{if(disposed||map.current!==m||!div.current?.isConnected)return;m.invalidateSize({animate:false});if(div.current.clientWidth&&div.current.clientHeight&&lastBounds.current.length)m.fitBounds(lastBounds.current,{padding:[35,35],maxZoom:fitMax.current,animate:false});});observer.observe(div.current!);m._roomrouteObserver=observer;
    setReady(true);
   };start();
-  return ()=>{disposed=true;clearTimeout(timer);if(map.current){map.current._roomrouteObserver?.disconnect();map.current.remove();map.current=null;}};
+  return ()=>{disposed=true;clearTimeout(timer);if(map.current){map.current._roomrouteObserver?.disconnect();map.current.stop();map.current.remove();map.current=null;layers.current=null;}};
  },[]);
  useEffect(()=>{
   if(!ready||!map.current)return;const L=window.L,m=map.current,g=layers.current;g.clearLayers();const bounds:[number,number][]=[];
@@ -39,14 +40,13 @@ export default function MapView({destination,rooms=[],leads=[],slots=[],routes=[
    marker(p.latitude!,p.longitude!,selected.length?selected.map(i=>LETTERS[i]).join('/'):'•',idx>=0?COLORS[idx]:'#64748b',p.pin_status==='area_approximate',`${p.name} · ${listingLabel(p)} · ${pinLabel(p)}`,()=>{if(ids.length===1)pickRoom.current?.(ids[0]);});
   }
   for(const p of leads)if(p.latitude!==null&&p.longitude!==null)marker(p.latitude,p.longitude,'·','#89939d',true,`${p.name} · Researched lead · Approximate area · Room prices not confirmed`);
-  const roadGroups=new Map<string,RouteResult[]>();
-  for(const route of routes)if(route.status==='ok'&&route.geometry&&slots.indexOf(route.roomId)>=0){const key=JSON.stringify(route.geometry.coordinates);if(!roadGroups.has(key))roadGroups.set(key,[]);roadGroups.get(key)!.push(route);}
-  for(const group of roadGroups.values()){const latlngs=group[0].geometry!.coordinates.map(([lng,lat])=>[lat,lng]);L.polyline(latlngs,{color:'#fff',weight:9,opacity:.95}).addTo(g);}
-  for(const group of roadGroups.values())group.forEach((route,offset)=>{const idx=slots.indexOf(route.roomId),latlngs=route.geometry!.coordinates.map(([lng,lat])=>[lat,lng]);L.polyline(latlngs,{color:COLORS[idx],weight:5,opacity:1,...(group.length>1?{dashArray:`12 ${12*(group.length-1)}`,dashOffset:String(-12*offset)}:{})}).addTo(g);});
+  const roadGroups=routeLayers(routes,slots);
+  for(const group of roadGroups)L.polyline(group.latlngs,{color:'#fff',weight:9,opacity:.95}).addTo(g);
+  for(const group of roadGroups)for(const {roomId,letter,...style} of group.paths)L.polyline(group.latlngs,{...style,weight:5,opacity:1}).addTo(g);
   if(destination)marker(destination.latitude,destination.longitude,'◆','#10284d',false,`${destination.name} · ${destination.pin_status==='user_supplied'?'Your chosen destination':'Destination'}`);
   if(point)marker(point.latitude,point.longitude,'●','#10284d',false,'Your supplied pin — drag to adjust',undefined,true);
   lastBounds.current=bounds;fitMax.current=point&&!rooms.length?16:14;
-  if(bounds.length&&div.current?.clientWidth&&div.current.clientHeight)m.fitBounds(bounds,{padding:[35,35],maxZoom:fitMax.current});
+  if(bounds.length&&div.current?.clientWidth&&div.current.clientHeight)m.fitBounds(bounds,{padding:[35,35],maxZoom:fitMax.current,animate:false});
  },[ready,destination,rooms,leads,slots,routes,point]);
  return <div className={`map-wrap ${className}`}><div ref={div} className="leaflet-canvas" aria-label={onChoose?'Lahore map. Click to place a pin or pan with arrow keys and select map center.':'Accommodation map; listing information also appears in the room list.'}/>{error?<div className="map-error"><MapPin size={34}/><strong>Map unavailable</strong><p>{error}</p></div>:null}{tilesFailed&&!error?<div className="tile-note"><Info size={15}/> Map tiles unavailable. Pins remain usable.</div>:null}{onChoose&&ready?<button type="button" className="center-pin" onClick={()=>{const p=map.current.getCenter();onChoose(p.lat,p.lng);}}><LocateFixed size={17}/> Use map center as pin</button>:null}</div>;
 }

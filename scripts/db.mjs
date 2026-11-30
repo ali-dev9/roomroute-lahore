@@ -15,5 +15,9 @@ if(mode==='setup'){
 }
 if(mode==='setup'||mode==='migrate')console.log(wrangler(['migrations','apply','DB']));
 if(['setup','check','migrate'].includes(mode)){
- console.log(JSON.stringify({integrity:query('PRAGMA integrity_check'),foreignKeys:query('PRAGMA foreign_key_check'),counts:query('SELECT (SELECT COUNT(*) FROM properties) properties,(SELECT COUNT(*) FROM room_options) rooms,(SELECT COUNT(*) FROM destinations) destinations'),migrations:query('SELECT * FROM d1_migrations')},null,2));
+ // workerd restricts integrity_check through its SQL authorizer. Inspect the actual
+ // local SQLite file read-only with Python rather than weakening the runtime policy.
+ const check=spawnSync('python',['scripts/check-local-integrity.py'],{encoding:'utf8'});
+ if(check.status!==0)throw Error(check.stderr||check.stdout);
+ console.log(JSON.stringify({...JSON.parse(check.stdout),counts:query('SELECT (SELECT COUNT(*) FROM properties) properties,(SELECT COUNT(*) FROM room_options) rooms,(SELECT COUNT(*) FROM destinations) destinations'),migrations:query('SELECT * FROM d1_migrations')},null,2));
 }else throw Error('Use setup, migrate or check. Remote operation is intentionally not supported.');
