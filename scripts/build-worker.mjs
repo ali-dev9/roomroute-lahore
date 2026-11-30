@@ -1,6 +1,7 @@
 import {build} from 'esbuild';
 import {mkdirSync} from 'node:fs';
 mkdirSync('.local/compiled',{recursive:true});
+mkdirSync('verification',{recursive:true});
 for(const local of [false,true])await build({entryPoints:['worker/index.ts'],bundle:true,format:'esm',platform:'browser',target:'es2022',conditions:['workerd'],define:{__LOCAL_DEV__:String(local)},outfile:'.local/compiled/worker-'+(local?'local':'production')+'.mjs',minify:false});
 await build({entryPoints:['worker/security.ts'],bundle:true,format:'esm',platform:'browser',target:'es2022',define:{__LOCAL_DEV__:'true'},outfile:'.local/compiled/security-test.mjs'});
 await build({entryPoints:['worker/routes.ts'],bundle:true,format:'esm',platform:'browser',target:'es2022',define:{__LOCAL_DEV__:'false'},outfile:'.local/compiled/routes-test.mjs'});

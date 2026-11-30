@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "roomroute-remote-rehearsal",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-04-26",
+  "define": {"__LOCAL_DEV__": "false"},
+  "assets": {"directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true},
+  "d1_databases": [{"binding": "DB", "database_name": "roomroute-remote-rehearsal-local", "database_id": "00000000-0000-0000-0000-000000000002", "migrations_dir": "migrations"}],
+  "ratelimits": [{"name": "PUBLIC_RATE_LIMITER", "namespace_id": "824716203", "simple": {"limit": 120, "period": 60}}],
+  "vars": {"APP_ENV": "production", "APP_ORIGIN": "http://127.0.0.1:8788", "PUBLIC_READ_ONLY": "true", "PUBLIC_DEMO_DATA": "true", "SUBMISSIONS_ENABLED": "false", "UPLOAD_PROVIDER": "disabled", "ADMIN_ISSUER": "", "ADMIN_AUDIENCE": "", "ADMIN_ALLOWLIST": ""}
+}

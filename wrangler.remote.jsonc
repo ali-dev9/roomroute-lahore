@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "roomroute-lahore",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-04-26",
+  "workers_dev": true,
+  "preview_urls": false,
+  "define": {"__LOCAL_DEV__": "false"},
+  "assets": {"directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true},
+  "d1_databases": [{"binding": "DB", "database_name": "roomroute-lahore", "database_id": "20edae02-3570-44cb-9258-97d2778e107c", "migrations_dir": "migrations"}],
+  "ratelimits": [{"name": "PUBLIC_RATE_LIMITER", "namespace_id": "824716203", "simple": {"limit": 120, "period": 60}}],
+  "vars": {
+    "APP_ENV": "production", "APP_ORIGIN": "https://roomroute-lahore.roomroute-lahore.workers.dev", "PUBLIC_READ_ONLY": "true",
+    "PUBLIC_DEMO_DATA": "true", "SUBMISSIONS_ENABLED": "false", "UPLOAD_PROVIDER": "disabled",
+    "ADMIN_ISSUER": "", "ADMIN_AUDIENCE": "", "ADMIN_ALLOWLIST": "",
+    "TURNSTILE_SITE_KEY": "", "TURNSTILE_HOSTNAME": ""
+  }
+}
