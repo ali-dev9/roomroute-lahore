@@ -2,7 +2,7 @@ import {z,ZodError} from 'zod';
 import {BUDGETS} from '../shared/model';
 import {destinationSchema,genderSchema,optionalSchema} from '../shared/validation';
 import {HttpError,json,type Env} from './env';
-import {admin,ipQuota,isLocal,protectOrigin,readJson,securityHeaders,session} from './security';
+import {admin,ipQuota,isLocal,protectOrigin,publicReadQuota,readJson,securityHeaders,session} from './security';
 import {publicRoom,publicRooms,search,visibleData} from './data';
 import {createSession,deleteUpload,submit,upload} from './submissions';
 import {adminDetail,adminQueue,review,visibility} from './review';
@@ -12,14 +12,20 @@ const idSchema=z.string().min(1).max(120).regex(/^[a-zA-Z0-9_-]+$/);
 const selectedSchema=z.record(idSchema,optionalSchema).refine(o=>Object.keys(o).length<=30,'Too many selections');
 async function api(request:Request,env:Env){
  const u=new URL(request.url),path=u.pathname,method=request.method;
+ const readOnly=env.PUBLIC_READ_ONLY==='true';
+ if(readOnly){
+  const allowed=method==='GET'&&(['/api/config','/api/health','/api/destinations'].includes(path)||/^\/api\/(rooms|properties|photos)\/[^/]+$/.test(path))||method==='POST'&&['/api/search','/api/compare','/api/routes'].includes(path);
+  if(!allowed)throw new HttpError(503,'This public preview is read-only. Submissions, uploads and admin actions are disabled.');
+ }
  if(!['GET','POST','DELETE'].includes(method))throw new HttpError(405,'Method not allowed');
  if(method!=='GET')protectOrigin(request,env);
- if(path==='/api/config'&&method==='GET')return json({mode:isLocal(request,env)?'local':'production',demoData:env.PUBLIC_DEMO_DATA==='true',submissionsEnabled:env.SUBMISSIONS_ENABLED==='true',uploadProvider:isLocal(request,env)&&env.UPLOAD_PROVIDER==='local'?'local_private_storage':env.UPLOAD_PROVIDER,routeProvider:env.ORS_API_KEY?'openrouteservice':'unconfigured',turnstileSiteKey:env.TURNSTILE_SITE_KEY||null,localAdminAvailable:isLocal(request,env)&&env.LOCAL_TEST_IDENTITY==='roomroute-local-reviewer'});
+ if(readOnly)await publicReadQuota(request,env);
+ if(path==='/api/config'&&method==='GET')return json({mode:isLocal(request,env)?'local':'production',readOnly,demoData:env.PUBLIC_DEMO_DATA==='true',submissionsEnabled:!readOnly&&env.SUBMISSIONS_ENABLED==='true',uploadProvider:readOnly?'disabled':isLocal(request,env)&&env.UPLOAD_PROVIDER==='local'?'local_private_storage':env.UPLOAD_PROVIDER,routeProvider:readOnly?'disabled':env.ORS_API_KEY?'openrouteservice':'unconfigured',turnstileSiteKey:readOnly?null:env.TURNSTILE_SITE_KEY||null,localAdminAvailable:!readOnly&&isLocal(request,env)&&env.LOCAL_TEST_IDENTITY==='roomroute-local-reviewer'});
  if(path==='/api/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();return json({ok:true,database:'D1',local:isLocal(request,env)});}
  if(path==='/api/destinations'&&method==='GET'){const q=z.string().max(120).parse(u.searchParams.get('q')||'');const rows=await env.DB.prepare('SELECT id,name,area,latitude,longitude,pin_status FROM destinations WHERE name LIKE ? ESCAPE \'\\\' OR area LIKE ? ESCAPE \'\\\' ORDER BY name LIMIT 20').bind('%'+q.replace(/[\\%_]/g,'\\$&')+'%','%'+q.replace(/[\\%_]/g,'\\$&')+'%').all();return json({destinations:rows.results});}
  if(path==='/api/search'&&method==='POST'){
   const input=z.strictObject({gender:genderSchema,budget:z.enum(BUDGETS.map(b=>b.id) as [string,...string[]]),destination:destinationSchema,selected:selectedSchema.default({})}).parse(await readJson(request));
-  await ipQuota(request,env,'search',180,60);return json(await search(env,input.gender,input.budget as typeof BUDGETS[number]['id'],input.selected,input.destination));
+  if(!readOnly)await ipQuota(request,env,'search',180,60);return json(await search(env,input.gender,input.budget as typeof BUDGETS[number]['id'],input.selected,input.destination));
  }
  if(path.startsWith('/api/rooms/')&&method==='GET'){
   const id=idSchema.parse(path.slice('/api/rooms/'.length)),gender=genderSchema.parse(u.searchParams.get('gender')),optional=optionalSchema.parse((u.searchParams.get('optional')||'').split(',').filter(Boolean));return json({room:await publicRoom(env,gender,id,optional)});
@@ -32,8 +38,8 @@ async function api(request:Request,env:Env){
   return json({rooms:await publicRooms(env,input.gender,input.roomIds,input.selected)});
  }
  if(path==='/api/routes'&&method==='POST'){
-  const input=z.strictObject({gender:genderSchema,roomIds:z.array(idSchema).min(1).max(3).refine(a=>new Set(a).size===a.length),destination:destinationSchema}).parse(await readJson(request));await ipQuota(request,env,'routes',20,60);
-  const rooms=await publicRooms(env,input.gender,input.roomIds);return json({routes:await Promise.all(rooms.map(r=>roadRoute(env,r,input.destination)))});
+  const input=z.strictObject({gender:genderSchema,roomIds:z.array(idSchema).min(1).max(3).refine(a=>new Set(a).size===a.length),destination:destinationSchema}).parse(await readJson(request));if(!readOnly)await ipQuota(request,env,'routes',20,60);
+  const rooms=await publicRooms(env,input.gender,input.roomIds);return json({routes:readOnly?rooms.map(room=>({roomId:room.id,status:'unavailable',reason:'Live routing is disabled on this read-only public preview. No road distance or fare is invented.'})):await Promise.all(rooms.map(r=>roadRoute(env,r,input.destination)))});
  }
  if(path==='/api/submission-sessions'&&method==='POST')return createSession(request,env);
  if(path==='/api/uploads'&&method==='POST')return upload(request,env);

@@ -5,6 +5,8 @@ export interface Env {
  TURNSTILE_SECRET_KEY?:string; TURNSTILE_SITE_KEY?:string; TURNSTILE_HOSTNAME?:string;
  ADMIN_ISSUER?:string; ADMIN_AUDIENCE?:string; ADMIN_ALLOWLIST?:string; RATE_LIMIT_SALT?:string;
  TILE_ORIGIN?:string;
+ PUBLIC_READ_ONLY?:string;
+ PUBLIC_RATE_LIMITER?:{limit(options:{key:string}):Promise<{success:boolean}>};
 }
 declare global {const __LOCAL_DEV__:boolean;}
 export class HttpError extends Error {constructor(public status:number,message:string,public details?:unknown){super(message);}}

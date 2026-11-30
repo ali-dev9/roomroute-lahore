@@ -13,6 +13,13 @@ export function protectOrigin(request:Request,env:Env){
  const site=request.headers.get('Sec-Fetch-Site');
  if(site&&site!=='same-origin'&&!(isLocal(request,env)&&site==='same-site'))throw new HttpError(403,'Cross-site request denied');
 }
+export async function publicReadQuota(request:Request,env:Env){
+ if(!env.PUBLIC_RATE_LIMITER)throw new HttpError(503,'Public request protection is not configured');
+ const ip=request.headers.get('CF-Connecting-IP');if(!ip)throw new HttpError(403,'Trusted request address unavailable');
+ // Edge counters are shared within a Cloudflare location; no D1 write or destination persistence.
+ const {success}=await env.PUBLIC_RATE_LIMITER.limit({key:'roomroute-readonly:'+await sha256(ip)});
+ if(!success)throw new HttpError(429,'Public preview request limit reached. Please try again shortly.');
+}
 export async function boundedBody(request:Request,limit=102400){
  const claimed=Number(request.headers.get('Content-Length')||0);if(claimed>limit)throw new HttpError(413,'Request is too large');
  const reader=request.body?.getReader();if(!reader)throw new HttpError(400,'Request body is required');

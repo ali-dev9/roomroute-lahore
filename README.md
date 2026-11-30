@@ -1,71 +1,59 @@
-# RoomRoute Lahore — local V1
+# RoomRoute Lahore
 
-React/TypeScript/Vite frontend, Cloudflare Worker API, **Wrangler local D1**, Leaflet/OSM, private local image uploads and protected local admin review. The 40 researched leads and 8 fictional properties retain their labels. Unknown costs are never treated as free. No booking, payment or nightly-stay features.
+Monthly accommodation search and comparison for students and working professionals. React/TypeScript/Vite frontend, Cloudflare Worker API and D1 storage. Research leads, fictional demos, approximate pins and unknown costs are labelled explicitly.
 
-**Verification status:** frontend build, 31 unit/security tests, six image tests, eight migrations and 20 real local D1 workflow checks pass; see [verification](verification/RESULTS.md). Desktop/mobile visual verification was skipped at the user's request and is not claimed complete. The native runtime works when started in a normal PowerShell; this tool's contained launcher aborts. No remote database was contacted or changed.
+## Local setup
 
-## Run locally (Windows PowerShell)
+Requirements: Node.js 22.12+ and Python 3.12+ with Pillow for development image uploads. Run from the repository root:
 
-Requirements: Node 22.12+ (this machine has Node 24 at the path below), Python 3.12+ with Pillow. Pillow and npm dependencies are already installed here; `npm ci` reinstalls from the lockfile on a network-enabled machine. Do not copy `.dev.vars.local` or `.local/` to Git.
-
-```powershell
-Set-Location 'D:\3 Work\Build City Virtual Hackathon\RoomRoute'
-$env:PATH='D:/System/nvm/v24.11.1;' + $env:PATH
-npm.cmd ci
-npm.cmd run build
-npm.cmd run db:setup
-npm.cmd run dev
+```sh
+npm ci
+python -m pip install -r requirements-local.txt
+npm run build
+npm run db:setup
+npm run dev
 ```
 
-Open **http://127.0.0.1:5173/** for live frontend development, or **http://127.0.0.1:8787/** for the built Worker-served UI. API: `http://127.0.0.1:8787/api/health`. Only the configured origin and exact same-origin local development requests pass mutation checks. `npm run dev` starts the Worker, Vite and a private loopback image-normalization helper on port 8790. It generates a random ignored local helper token. Stop with Ctrl+C. `dev:api` starts just Worker + image helper; `dev:ui` starts just Vite.
+Use a project Python virtual environment if Pillow is not already installed. Open http://127.0.0.1:5173 for frontend development or http://127.0.0.1:8787 for the built Worker UI. Stop with Ctrl+C.
 
-On a new machine without Pillow, create a project virtual environment (`python -m venv .local/venv`), install `requirements-local.txt` using that environment's Python, and put its `Scripts` folder first on PATH before the run commands. This keeps Python installation changes inside the project.
-
-`db:setup` copies the original schema/seed into ignored `.local/baseline/`, imports only on a clean local database, then applies `migrations/`. It never supports `--remote`. `db:migrate` applies only pending migrations; `db:check` checks integrity, FKs and applied migrations. State persists under `.local/state/`; reopening the UI does not erase submissions. Original `database/` and `ui/` files are never application assets or mutation targets.
-
-All four saved destination pins are missing in the baseline: select the saved place, then choose its pin. Typed text is not a resolved destination. Results are ordered by pin proximity, **not** an invented road distance. Approximate leads may be several kilometres off.
-
-Admin: open `/admin` → **Use local test identity**. This option needs the local dev launcher, local environment/binding and exact HTTP loopback host. The production bundle hard-disables this identity and rejects unconfigured managed authentication.
+`db:setup`, `db:migrate` and `db:check` are intentionally local-only. They preserve existing local tables, apply pending migrations and store state under ignored `.local/state/`. Never use the baseline schema or seed to overwrite a populated database. Admin development testing uses the labelled loopback-only identity at `/admin`.
 
 ## Checks
 
-In another PowerShell with the same Node PATH:
-
-```powershell
-npm.cmd test
-npm.cmd run test:images
-npm.cmd run test:migrations
-npm.cmd run test:dev-policy
-npm.cmd run build
-npm.cmd run test:integration
+```sh
+npm test
+npm run test:images
+npm run test:migrations
+npm run build
+npm run test:client-boundary
 ```
 
-The integration suite requires the running **real local Worker/D1**. It creates explicitly synthetic test images/listings, checks private uploads, persistence, retry/conflict, review, consent, visibility and rejection. It hides the approved fixture and leaves the rejected fixture private. It never substitutes fake API successes. Output: `verification/integration-results.json`.
+With the local app running, `npm run test:integration` exercises persistent submissions, private uploads, retries and moderation. It creates explicitly synthetic local records and leaves them hidden or rejected. `npm run test:ui` is an optional desktop/mobile browser runner; supplying it does not mean it has passed.
 
-When browser automation is permitted, `npm run test:ui` uses installed Chrome through Playwright at 1440×1000 and 390×844, captures all reference-flow screens under `verification/screenshots/`, and writes `browser-results.json`. It creates labelled synthetic local submissions and rejects them after UI review. This script has **not** been run merely by being supplied. Compare its renders manually with `ui/`; basemap streets and missing photos cannot match illustrative reference artwork exactly.
+All four baseline destination pins are missing: select a saved place and confirm its map pin. Housing totals include required monthly charges; deposits, admission fees and travel remain separate. Missing routing credentials produce unavailable distances/fares rather than invented roads.
 
-`npm run uploads:cleanup` removes expired unattached private assets and interrupted upload intents, then expired quota/session records. Run while the local Worker is running. Interrupted upload slots are recoverable after five minutes. Attached/rejected submission assets stay private; their retention requires an operator policy before public onboarding.
+## Public read-only deployment
 
-## Providers and later remote connection
+Public URL: https://roomroute-lahore.roomroute-lahore.workers.dev
 
-Copy `.dev.vars.example` to `.dev.vars.local` before first startup, or edit the existing ignored file, for optional provider secrets; restart `npm run dev` after changes so the helper token stays in sync. None are required for local D1, development uploads or local admin. Never use `VITE_*` for secrets. Optional tile URL/attribution are public `.env.example` settings; add the matching HTTPS `TILE_ORIGIN` to Worker vars for CSP. Leaflet is pinned to a CDN with script SRI; map failure is explicit. No public Nominatim autocomplete is used.
+`wrangler.remote.jsonc` binds `DB` to the existing `roomroute-lahore` D1 database. Migrations 0001–0008 are applied; the baseline remains 48 properties, 15 rooms, 53 charges, 53 amenities and 4 destinations. Research leads and fictional demos are visible. Public submissions, uploads, every admin API and live road routing are disabled; POST search/compare endpoints perform reads only. Edge request limiting does not write D1 quota records.
 
-- **Routing:** server-only `ORS_API_KEY`. Without it, markers remain, roads/distance/fare say unavailable. Real provider geometry only; driving profile; A/B/C stay amber/teal/purple. Fare is an illustrative formula on returned road kilometres, per one-way trip, separate from housing. Unit-test geometry is never served as a live route.
-- **Images:** production `UPLOAD_PROVIDER=cloudinary`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. Adapter signs constrained `type=authenticated` uploads, normalizes incoming JPEG, proxies signed private downloads and supports deletion. Verify authenticated asset privacy and EXIF/GPS stripping with the actual account before enabling public submissions. Local storage is Wrangler R2 emulation and a validated Pillow decoder, **not live Cloudinary**.
-- **Admin:** Cloudflare Access issuer, audience and comma-separated **subject** allowlist. JWT signature/issuer/audience/expiry/subject are checked on every admin API; alternate hosts do not bypass them. Production test identity remains disabled.
-- **Turnstile:** public site key, exact hostname and server secret. Verified server-side with action `submission`. Production requires `RATE_LIMIT_SALT`, strict `APP_ORIGIN` and D1-backed quotas. Check real provider account quotas before enabling; no paid plan is assumed.
+To rebuild/redeploy the current read-only version using an already authenticated Cloudflare account:
 
-`wrangler.remote.example.jsonc` is an **inactive** binding template for the existing `roomroute-lahore` database, ID `20edae02-3570-44cb-9258-97d2778e107c`. Do not run it during local development. Later, with explicit authorization:
+```sh
+npm ci
+npm run build
+npx wrangler d1 migrations list roomroute-lahore --remote --config wrangler.remote.jsonc
+npx wrangler deploy --config wrangler.remote.jsonc
+node scripts/check-public-preview.mjs https://roomroute-lahore.roomroute-lahore.workers.dev public
+```
 
-1. Export/back up the existing remote database and inspect its actual eight-table schema, IDs and rows. Confirm it matches the supplied baseline. Do **not** create, recreate, reimport or reseed it.
-2. Review and test migrations against that export locally first. Demos are the only intentional legacy policy/term changes. Reconcile partial/different schemas manually instead of blindly applying migrations.
-3. Select a reviewed binding configuration based on the inactive example; set exact HTTPS origin, managed admin, private image and Turnstile settings plus Worker secrets. Keep `SUBMISSIONS_ENABLED=false` until provider privacy/auth/quotas and removal/retention policy pass live checks.
-4. Apply only the reviewed additive migrations to the existing DB under separate authorization. Local state never syncs automatically. Run current dependency advisories, refresh offline build-tool pins, run complete local/browser/provider tests, then separately authorize deployment. This session does none of these remote operations.
+The public check runner uses HTTP, not a visual browser. Reports go to ignored local storage. It verifies health, both gender searches, detail/compare costs and disabled actions; it does not submit or upload data.
 
-## Host troubleshooting
+Verified 2026-11-30: 37 public HTTP checks, 37 isolated local D1 HTTP checks, 36 unit/security tests and 6 image tests passed. All eight migrations passed rehearsal; complete post-migration and post-public export comparisons preserved expected data. Desktop/mobile visual browser checks remain deferred.
 
-If workerd aborts before readiness with `std::terminate() called with no exception`, try the commands in a normal PowerShell and retain the full error. This session reproduced it with a minimal Worker before application/D1 code. [An upstream Windows containment report](https://github.com/cloudflare/workerd/issues/8615) describes a similar startup failure; its cause on this machine is not established. Do not solve it by replacing D1 or weakening production auth. Wrangler logs stay in `.local/logs/` and telemetry is disabled by the project scripts.
+Before any **future migration**, make a new full SQL backup in ignored `.local/backups/`, compare schema/counts/history, restore it into isolated local D1, rehearse pending migrations and check IDs, integrity, foreign keys and application queries. Stop on a mismatch. Never recreate/reseed remote D1 or run the baseline schema/seed remotely. The supplied backup/rehearsal scripts record this initial baseline upgrade; they deliberately reject an already-migrated baseline. Migrations 0003 and 0005 intentionally update fictional demo scenarios. `scripts/db.mjs` stays local-only.
 
-No commits, pushes, cloud logins or deployments are performed by any project script.
+Before enabling public onboarding: configure and test managed admin authentication, authenticated Cloudinary upload/delivery, Turnstile, exact origin, server-only secrets, provider quotas, operator removal contact and retention/cleanup policy. Configure and test a server-only openrouteservice key before enabling live routes. Keep `PUBLIC_READ_ONLY=true`, `SUBMISSIONS_ENABLED=false` and `UPLOAD_PROVIDER=disabled` until that separate work is complete.
 
-For a consistent local backup, stop `npm run dev`, then copy the entire `.local/state/` folder to a private ignored `.local/backups/<date>/state/`. It includes D1 and the private R2 image state. To recover, keep the old state as a separate backup and copy the selected snapshot back into `.local/state/` while the app is stopped, then run `db:check` in normal PowerShell. Never publish these private folders or apply a local snapshot to the existing remote DB.
+Copy the secret-free environment examples only when configuring providers. Never expose server secrets through `VITE_*`, commit actual environment files, or publish `.local/` backups and private uploads. Local state does not automatically sync to the remote database.

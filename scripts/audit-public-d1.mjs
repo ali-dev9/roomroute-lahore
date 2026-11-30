@@ -1,0 +1,8 @@
+// Re-export after public HTTP checks and prove that browsing did not change any D1 row.
+import {spawnSync} from 'node:child_process';import {readFileSync,writeFileSync} from 'node:fs';import {resolve,join} from 'node:path';
+const directory=readFileSync('.local/remote-backup-location.txt','utf8').trim();const checks=JSON.parse(readFileSync(join(directory,'public-application-checks.json'),'utf8'));const deployment=JSON.parse(readFileSync(join(directory,'deployment.json'),'utf8'));
+if(checks.result!=='passed'||checks.origin!==deployment.url||new Date(checks.checkedAt)<new Date(deployment.deployedAt))throw Error('Public HTTP checks must pass against the latest deployment first');
+const result=spawnSync(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','export','roomroute-lahore','--remote','--output',join(directory,'public-after-checks.sql'),'--config','wrangler.remote.jsonc'],{encoding:'utf8',maxBuffer:24*1024*1024,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false',WRANGLER_LOG_PATH:resolve('.local/logs')}});
+writeFileSync(join(directory,'public-export.log'),result.stdout+'\n'+result.stderr);if(result.status!==0)throw Error('Post-public export failed; inspect private public-export.log');
+const verification=spawnSync('python',['scripts/verify-remote-export.py','public'],{encoding:'utf8'});writeFileSync(join(directory,'public-verification.log'),verification.stdout+'\n'+verification.stderr);if(verification.status!==0)throw Error('Public traffic changed D1 or verification failed: '+verification.stderr.slice(-1800));
+console.log('PASS: all remote application rows/schema and eight migrations still match the isolated rehearsal; no D1 changes from public checks.');
