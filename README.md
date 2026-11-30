@@ -2,6 +2,16 @@
 
 Monthly accommodation search and comparison for students and working professionals. React/TypeScript/Vite frontend, Cloudflare Worker API and D1 storage. Research leads, fictional demos, approximate pins and unknown costs are labelled explicitly.
 
+## Problem and solution
+
+People moving to Lahore often compare hostels by advertised rent alone. Mandatory mess, electricity, deposits, eligibility and the distance from a campus or workplace can change the decision. RoomRoute lets visitors search by destination, accommodation category and monthly budget, then compare room costs and terms side by side. The public MVP is a read-only preview: it does not accept bookings or owner submissions.
+
+## Try the public demo (no login)
+
+Open [RoomRoute Lahore](https://roomroute-lahore.roomroute-lahore.workers.dev/). Pick a destination and place its pin on the Lahore map; saved destination names do not have verified pins. Select **Men** and **Rs. 30–40k**, then open the results. Add **Demo: Garden Court Rooms** to comparison, expand **Other monthly budgets**, and add **Demo: Canal View Shared**. Select **Compare 2 rooms** to see the different mess policies, required monthly costs, deposits, house rules and optional laundry charges. To inspect missing-cost handling, add a third room from **Budget not confirmed**.
+
+This demo uses fictional room terms alongside researched property leads. Availability, owner contact details and hostel entrance locations are not verified. Driving routes and ride fares are unavailable until a routing provider is configured.
+
 ## Local setup
 
 Requirements: Node.js 22.12+ and Python 3.12+ with Pillow for development image uploads. Run from the repository root:
